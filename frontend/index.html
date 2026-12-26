@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Campus Reward System (CRS)</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+        rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+    <!-- Top Navigation Bar -->
+    <header class="navbar">
+        <div class="container navbar-inner">
+            <div class="brand">
+                <div class="brand-icon" aria-hidden="true">CRS</div>
+                <div>
+                    <h1 class="brand-title">Campus Reward System</h1>
+                    <p class="brand-subtitle">ERC-20 Achievement Token Dashboard &bull; Ethereum Sepolia</p>
+                </div>
+            </div>
+
+            <div class="nav-actions">
+                <span id="networkBadge" class="status-pill status-neutral">Not Connected</span>
+                <span id="walletBadge" class="wallet-pill hidden" title="Connected wallet address"></span>
+                <button id="switchNetworkBtn" class="btn btn-warning btn-sm hidden" type="button">
+                    Switch to Sepolia
+                </button>
+                <button id="connectBtn" class="btn btn-primary" type="button">
+                    Connect Wallet
+                </button>
+                <button id="disconnectBtn" class="btn btn-outline hidden" type="button">
+                    Disconnect Wallet
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="container main-content">
+        <!-- Global Status Banner -->
+        <div id="statusBanner" class="alert hidden" role="status" aria-live="polite">
+            <div class="alert-content">
+                <strong id="statusTitle" class="alert-title"></strong>
+                <span id="statusMessage"></span>
+            </div>
+            <button id="dismissBannerBtn" class="alert-close" type="button" aria-label="Dismiss notification">&times;</button>
+        </div>
+
+        <!-- Config Warning Banner (shown only if contract address is unset) -->
+        <div id="configBanner" class="alert alert-warning hidden" role="alert">
+            <div class="alert-content">
+                <strong class="alert-title">Contract Address Not Configured:</strong>
+                <span>
+                    Deploy <code>CampusRewardToken</code> to Sepolia and paste the contract address into
+                    <code>SEPOLIA_CONTRACT_ADDRESS</code> inside <code>frontend/app.js</code>.
+                </span>
+            </div>
+        </div>
+
+        <!-- Wallet & Network Overview Row -->
+        <section class="card wallet-overview" aria-label="Wallet and Contract Overview">
+            <div class="overview-grid">
+                <div class="overview-item">
+                    <span class="label">Wallet Address</span>
+                    <div class="value-row">
+                        <span id="walletAddress" class="mono value-text">Not connected</span>
+                        <button id="copyAddressBtn" class="icon-btn hidden" type="button" title="Copy wallet address">
+                            Copy
+                        </button>
+                    </div>
+                </div>
+                <div class="overview-item">
+                    <span class="label">Network</span>
+                    <span id="networkName" class="value-text">Disconnected</span>
+                </div>
+                <div class="overview-item">
+                    <span class="label">Contract Address</span>
+                    <div class="value-row">
+                        <span id="contractAddressDisplay" class="mono value-text">Not configured</span>
+                        <a
+                            id="contractEtherscanLink"
+                            class="link-badge hidden"
+                            href="#"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                        >
+                            Etherscan &#8599;
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Token Information KPI Cards -->
+        <section class="kpi-grid" aria-label="Token Information">
+            <article class="card kpi-card">
+                <span class="kpi-label">Token Name</span>
+                <p id="tokenName" class="kpi-value">Campus Reward System</p>
+                <span class="kpi-meta">Standard ERC-20</span>
+            </article>
+            <article class="card kpi-card">
+                <span class="kpi-label">Token Symbol</span>
+                <p id="tokenSymbol" class="kpi-value">CRS</p>
+                <span class="kpi-meta">18 Decimals</span>
+            </article>
+            <article class="card kpi-card">
+                <span class="kpi-label">Total Supply</span>
+                <p id="tokenTotalSupply" class="kpi-value">—</p>
+                <span class="kpi-meta">Initial minted supply</span>
+            </article>
+            <article class="card kpi-card kpi-accent">
+                <span class="kpi-label">Your CRS Balance</span>
+                <p id="walletBalance" class="kpi-value">0 CRS</p>
+                <button id="refreshBalanceBtn" class="link-btn" type="button">Refresh balance</button>
+            </article>
+        </section>
+
+        <!-- Campus Achievement Rewards (Featured Section) -->
+        <section class="card reward-card" aria-labelledby="rewardsHeading">
+            <div class="card-header">
+                <div>
+                    <span class="section-tag">Coordinator Action</span>
+                    <h2 id="rewardsHeading" class="card-title">Campus Achievement Rewards</h2>
+                    <p class="card-description">
+                        Distribute CRS tokens to students for verified campus achievements. Categories are recorded as application-level labels on top of a standard ERC-20 transfer.
+                    </p>
+                </div>
+            </div>
+
+            <form id="rewardForm" class="reward-form" novalidate>
+                <div class="form-grid-3">
+                    <div class="form-group">
+                        <label for="rewardStudentAddress">Student Wallet Address</label>
+                        <input
+                            id="rewardStudentAddress"
+                            type="text"
+                            placeholder="0x..."
+                            autocomplete="off"
+                            spellcheck="false"
+                            required
+                        />
+                    </div>
+
+                    <div class="form-group">
+                        <label for="rewardCategory">Achievement Category</label>
+                        <select id="rewardCategory">
+                            <option value="Volunteering" data-amount="10">Volunteering (Example: 10 CRS)</option>
+                            <option value="Academic participation" data-amount="20">Academic participation (Example: 20 CRS)</option>
+                            <option value="Mentoring" data-amount="15">Mentoring (Example: 15 CRS)</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="rewardAmount">Reward Amount (CRS)</label>
+                        <input
+                            id="rewardAmount"
+                            type="number"
+                            min="0"
+                            step="any"
+                            value="10"
+                            placeholder="e.g. 10"
+                            required
+                        />
+                    </div>
+                </div>
+
+                <div class="category-chips" aria-label="Achievement presets">
+                    <button type="button" class="chip" data-preset="Volunteering" data-amount="10">
+                        Volunteering &middot; 10 CRS
+                    </button>
+                    <button type="button" class="chip" data-preset="Academic participation" data-amount="20">
+                        Academic participation &middot; 20 CRS
+                    </button>
+                    <button type="button" class="chip" data-preset="Mentoring" data-amount="15">
+                        Mentoring &middot; 15 CRS
+                    </button>
+                </div>
+
+                <div class="form-actions">
+                    <button id="previewRewardBtn" class="btn btn-primary" type="submit">
+                        Preview Reward
+                    </button>
+                </div>
+            </form>
+
+            <!-- Reward Preview Panel -->
+            <div id="rewardPreviewBox" class="preview-box hidden" aria-live="polite">
+                <h3 class="preview-title">Confirm Achievement Reward</h3>
+                <div class="preview-grid">
+                    <div>
+                        <span class="label">Student Wallet</span>
+                        <span id="previewStudent" class="mono value-text"></span>
+                    </div>
+                    <div>
+                        <span class="label">Achievement Category</span>
+                        <span id="previewCategory" class="value-text"></span>
+                    </div>
+                    <div>
+                        <span class="label">Reward Amount</span>
+                        <span id="previewAmount" class="value-text highlight-text"></span>
+                    </div>
+                </div>
+                <p class="preview-note">
+                    Note: Achievement categories are application-level labels. Confirming will trigger an ERC-20
+                    <code>transfer()</code> from your connected coordinator wallet.
+                </p>
+                <div class="form-actions">
+                    <button id="confirmRewardBtn" class="btn btn-success" type="button">
+                        Confirm Reward
+                    </button>
+                    <button id="cancelRewardBtn" class="btn btn-outline" type="button">
+                        Cancel
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Token Operations Grid -->
+        <section class="operations-grid" aria-label="Token Operations">
+            <!-- Transfer CRS -->
+            <article class="card">
+                <div class="card-header">
+                    <h2 class="card-title">Transfer CRS</h2>
+                    <p class="card-description">Send CRS tokens directly from your connected wallet.</p>
+                </div>
+                <form id="transferForm" novalidate>
+                    <div class="form-group">
+                        <label for="transferTo">Receiver Wallet Address</label>
+                        <input
+                            id="transferTo"
+                            type="text"
+                            placeholder="0x..."
+                            autocomplete="off"
+                            spellcheck="false"
+                            required
+                        />
+                    </div>
+                    <div class="form-group">
+                        <label for="transferAmount">Amount (CRS)</label>
+                        <input
+                            id="transferAmount"
+                            type="number"
+                            min="0"
+                            step="any"
+                            placeholder="e.g. 100"
+                            required
+                        />
+                    </div>
+                    <button id="transferBtn" class="btn btn-primary btn-block" type="submit">
+                        Transfer CRS
+                    </button>
+                </form>
+                <div id="transferResult" class="op-result hidden"></div>
+            </article>
+
+            <!-- Check Wallet Balance -->
+            <article class="card">
+                <div class="card-header">
+                    <h2 class="card-title">Check Wallet Balance</h2>
+                    <p class="card-description">Look up the CRS token balance of any wallet address.</p>
+                </div>
+                <form id="balanceLookupForm" novalidate>
+                    <div class="form-group">
+                        <label for="lookupAddress">Wallet Address</label>
+                        <input
+                            id="lookupAddress"
+                            type="text"
+                            placeholder="0x..."
+                            autocomplete="off"
+                            spellcheck="false"
+                            required
+                        />
+                    </div>
+                    <button id="lookupBalanceBtn" class="btn btn-secondary btn-block" type="submit">
+                        Check Balance
+                    </button>
+                </form>
+                <div id="balanceLookupResult" class="op-result hidden"></div>
+            </article>
+
+            <!-- Approve CRS -->
+            <article class="card">
+                <div class="card-header">
+                    <h2 class="card-title">Approve CRS</h2>
+                    <p class="card-description">Authorize another wallet to spend CRS on your behalf.</p>
+                </div>
+                <form id="approveForm" novalidate>
+                    <div class="form-group">
+                        <label for="approveSpender">Spender Wallet Address</label>
+                        <input
+                            id="approveSpender"
+                            type="text"
+                            placeholder="0x..."
+                            autocomplete="off"
+                            spellcheck="false"
+                            required
+                        />
+                    </div>
+                    <div class="form-group">
+                        <label for="approveAmount">Approval Amount (CRS)</label>
+                        <input
+                            id="approveAmount"
+                            type="number"
+                            min="0"
+                            step="any"
+                            placeholder="e.g. 50"
+                            required
+                        />
+                    </div>
+                    <button id="approveBtn" class="btn btn-primary btn-block" type="submit">
+                        Approve Spender
+                    </button>
+                </form>
+                <div id="approveResult" class="op-result hidden"></div>
+            </article>
+
+            <!-- Check Allowance -->
+            <article class="card">
+                <div class="card-header">
+                    <h2 class="card-title">Check Allowance</h2>
+                    <p class="card-description">View how many CRS tokens a spender can still transfer from an owner.</p>
+                </div>
+                <form id="allowanceLookupForm" novalidate>
+                    <div class="form-group">
+                        <label for="allowanceOwner">Owner Wallet Address</label>
+                        <input
+                            id="allowanceOwner"
+                            type="text"
+                            placeholder="0x..."
+                            autocomplete="off"
+                            spellcheck="false"
+                            required
+                        />
+                    </div>
+                    <div class="form-group">
+                        <label for="allowanceSpender">Spender Wallet Address</label>
+                        <input
+                            id="allowanceSpender"
+                            type="text"
+                            placeholder="0x..."
+                            autocomplete="off"
+                            spellcheck="false"
+                            required
+                        />
+                    </div>
+                    <button id="allowanceLookupBtn" class="btn btn-secondary btn-block" type="submit">
+                        Check Allowance
+                    </button>
+                </form>
+                <div id="allowanceLookupResult" class="op-result hidden"></div>
+            </article>
+
+            <!-- Delegated Transfer (Transfer From) -->
+            <article class="card">
+                <div class="card-header">
+                    <h2 class="card-title">Transfer From (Delegated)</h2>
+                    <p class="card-description">Spend approved CRS tokens from an owner's wallet to a recipient.</p>
+                </div>
+                <form id="transferFromForm" novalidate>
+                    <div class="form-group">
+                        <label for="tfOwner">Owner Wallet Address</label>
+                        <input
+                            id="tfOwner"
+                            type="text"
+                            placeholder="0x..."
+                            autocomplete="off"
+                            spellcheck="false"
+                            required
+                        />
+                    </div>
+                    <div class="form-group">
+                        <label for="tfRecipient">Recipient Wallet Address</label>
+                        <input
+                            id="tfRecipient"
+                            type="text"
+                            placeholder="0x..."
+                            autocomplete="off"
+                            spellcheck="false"
+                            required
+                        />
+                    </div>
+                    <div class="form-group">
+                        <label for="tfAmount">Amount (CRS)</label>
+                        <input
+                            id="tfAmount"
+                            type="number"
+                            min="0"
+                            step="any"
+                            placeholder="e.g. 30"
+                            required
+                        />
+                    </div>
+                    <button id="transferFromBtn" class="btn btn-primary btn-block" type="submit">
+                        Execute Transfer From
+                    </button>
+                </form>
+                <div id="transferFromResult" class="op-result hidden"></div>
+            </article>
+
+            <!-- Revoke Allowance -->
+            <article class="card">
+                <div class="card-header">
+                    <h2 class="card-title">Revoke Allowance</h2>
+                    <p class="card-description">Reset a spender's approved allowance back to 0 CRS.</p>
+                </div>
+                <form id="revokeForm" novalidate>
+                    <div class="form-group">
+                        <label for="revokeSpender">Spender Wallet Address</label>
+                        <input
+                            id="revokeSpender"
+                            type="text"
+                            placeholder="0x..."
+                            autocomplete="off"
+                            spellcheck="false"
+                            required
+                        />
+                    </div>
+                    <p class="helper-text">
+                        Calls <code>approve(spender, 0)</code> on the smart contract to revoke spending permission.
+                    </p>
+                    <button id="revokeBtn" class="btn btn-danger btn-block" type="submit">
+                        Revoke Allowance
+                    </button>
+                </form>
+                <div id="revokeResult" class="op-result hidden"></div>
+            </article>
+        </section>
+
+        <!-- Transaction History Table -->
+        <section class="card history-card" aria-labelledby="historyHeading">
+            <div class="card-header card-header-row">
+                <div>
+                    <h2 id="historyHeading" class="card-title">Recent Transaction History</h2>
+                    <p class="card-description">
+                        Session-stored log of CRS actions with direct Etherscan verification links.
+                    </p>
+                </div>
+                <button id="clearHistoryBtn" class="btn btn-outline btn-sm" type="button">
+                    Clear History
+                </button>
+            </div>
+
+            <div class="table-wrapper">
+                <table class="history-table">
+                    <thead>
+                        <tr>
+                            <th>Type</th>
+                            <th>Sender</th>
+                            <th>Receiver / Spender</th>
+                            <th>Amount</th>
+                            <th>Achievement</th>
+                            <th>Transaction Hash</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="historyBody">
+                        <tr>
+                            <td colspan="7" class="empty-state">
+                                No transactions recorded in this session yet.
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <footer class="footer">
+        <div class="container footer-inner">
+            <span>Campus Reward System (CRS) &bull; ERC-20 Smart Contract Project</span>
+            <span>Use Sepolia test ETH and test wallets only. Never share private keys.</span>
+        </div>
+    </footer>
+
+    <script type="module" src="./app.js"></script>
+</body>
+</html>
